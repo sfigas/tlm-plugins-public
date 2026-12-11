@@ -1,11 +1,8 @@
-# F5 BIG-IP automation plugin — management API only (iControl REST + two SOAP reads)
+# F5 BIG-IP automation plugin — management API only (iControl REST + iControl SOAP)
 
 TLM automation plugin for F5 BIG-IP LTM that talks to the device **only through its management API**
-on 443: iControl REST for everything, plus two read-only iControl SOAP exports for the PEMs REST cannot
-return (the CSR, and certificate PEMs). No SSH, no Advanced shell, no Python or bash on the BIG-IP, and
-no `/mgmt/tm/util/*` endpoint (the REST "shell" utilities). Based on DigiCert's SSH plugin
-([product-solutions, F5 multi-auth 1.1.1](https://github.com/digicert/product-solutions/tree/master/TrustLifeCycleManager/Integrations/F5-Big-IP/extensibility-custom-plugins)),
-with its device scripts rewritten as API calls. Like that plugin, the **key and CSR are generated on the
+on 443. It does **not need Advanced shell**: no SSH, no Python or bash on the BIG-IP, and no
+`/mgmt/tm/util/*` endpoint (the REST "shell" utilities). The **key and CSR are generated on the
 BIG-IP** and the private key never leaves it.
 
 Version **1.2.1**. 33 unit tests against an in-process fake BIG-IP. Run through TLM against a real
@@ -15,43 +12,36 @@ installed into the client-ssl profile, validate). See [Verification status](#ver
 > Research project, provided as-is: not an official DigiCert product and not supported by DigiCert
 > Support. Test it in your own lab and maintain it yourself. See the repository README.
 
-## Why
+## Why it uses iControl SOAP as well as REST
 
-The SSH plugin, and DigiCert's built-in F5 connector, need an **Administrator** account with
-**Advanced shell**, so whoever controls the connector can act as root-equivalent on the F5. This
-plugin needs no shell at all, and it can run with two **non-administrator** accounts. Neither of
-those roles can use Advanced shell or `/mgmt/tm/util/bash`, so the most the plugin's credentials
-can do on the BIG-IP is what those roles allow.
+iControl REST does everything except return PEMs: for certificates and CSRs it gives metadata only, with
+no PEM property or download (F5 iControl REST reference; F5 community answer linked under
+[Sources](#sources)). Based on F5's current documentation, the only way to read those PEMs without a
+shell is iControl SOAP, so the plugin makes exactly two **read-only** SOAP calls, on the same port 443:
 
-| | SSH plugin / built-in connector | this plugin |
-|---|---|---|
-| Transport | SSH (22) + REST (443) | REST + 2 read-only SOAP calls, both on 443 |
-| BIG-IP account | Administrator + Advanced shell | Certificate Manager + Manager (or Administrator) |
-| Runs on the BIG-IP | Python scripts, tmsh, bash | nothing; API calls only |
-| Works in Appliance Mode | no | expected yes (untested) |
-| Management TLS | trust-all | SHA-256 pinning (optional, recommended) |
+| SOAP call | Used for |
+|---|---|
+| `Management::KeyCertificate::certificate_request_export_to_pem` | reading back the CSR the BIG-IP generated, to send it to TLM |
+| `Management::KeyCertificate::certificate_export_to_pem` | reading installed certificates and chains for discovery and validate |
 
-## What changes compared with the SSH plugin
+It never calls SOAP's key export. SOAP is deprecated by F5 but still shipped; see
+[Known limits and risks](#known-limits-and-risks).
 
-The end state on the BIG-IP is the same: same object names, same profile changes, same save and
-HA sync. How it gets there, and a few edge cases, differ:
+## Behaviour notes
 
-| Operation | SSH plugin | This plugin | Why |
-|---|---|---|---|
-| Generate CSR | `tmsh create sys crypto key … gen-csr`, then `tmsh list sys crypto csr` | REST `POST sys/crypto/key` and a separate `POST sys/crypto/csr` named `<name>.csr`; the PEM is read with SOAP `certificate_request_export_to_pem` | REST has no PEM property or download for a CSR. SOAP only exports CSR objects named `<id>.csr`, so the CSR is not made with the key's `gen-csr` option (which names it after the key) |
-| FIPS / netHSM key storage | supported; falls back to normal if the BIG-IP has none | same | |
-| CSR subject | CN + O, OU, C, ST, L, email | same fields | the BIG-IP fills in **C=US** when the request has no country (seen on 17.1), as tmsh does |
-| Discovery: certificate PEM | `find` + `cat` in `/config/filestore`, cert + chain | SOAP `certificate_export_to_pem`, cert + chain, in batches of 50; TLS handshake from the Sensor only as a fallback | REST exposes certificate metadata only. **Limit:** SOAP cannot export a certificate object named without `.crt` (imported by hand); such rows need the TLS fallback (2 of 136 rows in testing) |
-| Discovery: cipher list | `tmm --clientciphers` | not reported | no API equivalent |
-| Install: certificate files | `echo '<PEM>' > /var/tmp/...` + `install … from-local-file` | file-transfer upload + `sourcePath` install; only public data is uploaded | |
-| Install: profile change | `tmsh` CLI transaction (TMOS ≥ 14) | iControl REST transaction | |
-| Install: failure | orphan objects may stay | the certificate objects this run created are **deleted again**; the key stays for a retry | the certificate installs (with their fallback forms) run before the profile transaction, so a failure is undone by deleting them |
-| Install: "create new profile" | `tmsh list … \| sed … ` + `load sys config merge` (non-default properties only) | GET the profile, drop identity / `*Reference` fields **and every property equal to the parent's**, POST the copy | keeps inherited values inherited |
-| Validate | cert-key-chain entry named after the flow, else server-ssl profiles; returns cert + chain from the filestore | same lookup; returns cert + chain over SOAP (TLS handshake if SOAP is unavailable) | |
-| Chain object | first intermediate only | **all** intermediates, self-signed root dropped | correct for 3-tier chains |
-| HA peers / partitions | an error fails the refresh | a missing permission reports none; any other error (unreachable…) fails the refresh | |
-| HA peer list | devices in the device trust group, plus the floating IP | every device in `cm/device`, plus the floating IP | |
-| Client-side profiles | profiles bound with context `clientside` | context `clientside` **and** `all` | a client-ssl profile bound with context `all` also counts, so such a VIP shows SSL state 1 |
+- **CSR:** the key is created with REST `POST sys/crypto/key`, the CSR with a separate
+  `POST sys/crypto/csr` named `<name>.csr`, because SOAP only exports CSR objects named that way. The
+  BIG-IP fills in **C=US** when the request has no country (seen on 17.1).
+- **FIPS / netHSM** key storage is supported, with a fallback to normal storage if the BIG-IP has none.
+- **Install:** certificate and chain are uploaded (public data only) and installed with `sourcePath`;
+  profile changes run in one iControl REST transaction. If the install fails, the certificate objects
+  this run created are deleted again; the key stays for a retry.
+- **Create-new-profile mode** copies the profile without the properties equal to the parent's, so
+  inherited values stay inherited.
+- **Chain:** all intermediates go into the chain object; a self-signed root is dropped.
+- **Discovery** counts client-ssl profiles bound with context `clientside` and `all`; HA peers are every
+  device in `cm/device` plus the floating IP. A missing permission for HA peers or partitions reports
+  none; any other error fails the refresh.
 
 ## Known limits and risks
 
@@ -177,12 +167,12 @@ openssl s_client -connect <mgmt-ip>:443 </dev/null 2>/dev/null | openssl x509 -n
 | Test connection | both | login; `GET sys/version`; upload probe (`tlm-connection-probe`); `GET sys/file/ssl-cert`; SOAP export of `/Common/default.crt`; `GET ltm/virtual`, `ltm/profile/client-ssl`. Each failure is returned to TLM and written to the Sensor log with the BIG-IP's message |
 | Refresh | profile, certificate (SOAP) | `sys/version`, `sys/global-settings`, `auth/partition`, `cm/device`, `net/self`, `ltm/virtual?expandSubcollections=true`, `ltm/profile/client-ssl`, `ltm/profile/server-ssl`; SOAP `certificate_export_to_pem` of every bound cert and chain; TLS handshakes only for what SOAP could not return |
 | Generate CSR | certificate | `POST sys/crypto/key` (`<name>.key`, RSA size or EC curve, security type), `POST sys/crypto/csr` (`<name>.csr`), SOAP `certificate_request_export_to_pem("/<partition>/<name>")` |
-| | profile | `sys/config` save and optional config-sync, as the SSH plugin does (the key must survive a reboot and reach the peer) |
+| | profile | `sys/config` save and optional config-sync (the key must survive a reboot and reach the peer) |
 | Install | certificate | check the key `<name>.key` is on the BIG-IP; upload + install certificate and chain (`sys/crypto/cert` with `sourcePath`, falling back to `sys/file/ssl-cert`, then the legacy `command: install`) |
 | | profile | one transaction: update the client-ssl profile, or create one and repoint the virtual server; repoint matching server-ssl profiles. On failure the new cert objects are deleted. Then `sys/config` save and optional config-sync |
 | Validate | both | find the binding (client-ssl entry named after the flow or pointing at its cert, else server-ssl); SOAP export of cert + chain, checked against the BIG-IP's fingerprint |
 
-All objects are named as the SSH plugin names them: `<cn>_<flowdate>_<flowid8>.key|.crt`,
+Objects are named `<cn>_<flowdate>_<flowid8>.key|.crt`,
 chain `ica_<name>.crt` or the shared `ica-digicert-<serial>.crt`.
 
 ## Verification status
@@ -207,7 +197,7 @@ plus a separate CSR named `<key>.csr` exports over SOAP as a valid PEM CSR for t
 the key's `gen-csr` option cannot be exported.
 
 **Verified through TLM (same BIG-IP):**
-- Discovery: **the same certificate rows as DigiCert's SSH-based plugin** (136 of 136); all but 2 with
+- Discovery: 136 certificate rows; all but 2 with
   contents. The 2 without are certificate objects named without `.crt`, which SOAP cannot export, and the
   test Sensor could not reach those VIPs for the TLS fallback.
 - Renewal of a test virtual server with an Administrator account: key and CSR created on the BIG-IP,
@@ -224,7 +214,7 @@ the key's `gen-csr` option cannot be exported.
 3. The REST property names for the key (`securityType`, `curveName`) and CSR (`subjectAlternativeName`,
    `emailAddress`) on every TMOS version; FIPS / netHSM on real hardware.
 4. Create mode and an unsecured VIP through TLM: whether the cleaned profile copy is accepted on `POST`.
-5. An HA pair (config-sync after generate CSR and after install), and IPv6 VIPs (skipped, as upstream).
+5. An HA pair (config-sync after generate CSR and after install), and IPv6 VIPs (currently skipped).
 
 ## Testing in a lab
 
