@@ -1,0 +1,437 @@
+{
+  "metadata": {
+    "author": "sfigas",
+    "email": "1733730+sfigas@users.noreply.github.com"
+  },
+  "credential_sets": [
+    {
+      "name": "sensitive",
+      "fields": [
+        {
+          "name": "config_attributes.password"
+        },
+        {
+          "name": "config_attributes.profilePassword"
+        }
+      ]
+    },
+    {
+      "name": "unique",
+      "fields": [
+        {
+          "name": "config_attributes.managementIp"
+        }
+      ]
+    }
+  ],
+  "core_settings": [
+    {
+      "name": "core_attributes.sensor_id",
+      "label": "Managing Sensor",
+      "type": "select",
+      "description": "Sensor that runs the integration against the BIG-IP.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "alphaNumericRule"
+        }
+      ],
+      "options_provider": "Sensors",
+      "required": true
+    }
+  ],
+  "config_settings": [
+    {
+      "name": "config_attributes.managementIp",
+      "label": "Management IP",
+      "type": "input",
+      "description": "BIG-IP management IP address or hostname.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true
+    },
+    {
+      "name": "config_attributes.managementPort",
+      "label": "Management Port (iControl REST)",
+      "type": "input",
+      "description": "iControl REST port on the management address: 443, or 8443 on single-NIC BIG-IPs.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        },
+        {
+          "rule": "numericRule"
+        }
+      ],
+      "required": true,
+      "value": "443"
+    },
+    {
+      "description": "authentication_settings",
+      "label": "Authentication settings",
+      "type": "section",
+      "fields": [
+        {
+          "id": "authentication",
+          "name": "config_attributes.authentication",
+          "label": "Credentials source",
+          "description": null,
+          "type": "radio_group",
+          "fields": [
+            {
+              "id": "manual_entry",
+              "name": "manual_entry",
+              "label": "Direct input",
+              "description": "Enter credentials directly in the connector",
+              "type": "radio_item",
+              "fields": null,
+              "size": null,
+              "label_helper": null,
+              "editable": null,
+              "value": "manual entry",
+              "optional": null,
+              "options_provider": null,
+              "default_value": null,
+              "validation": [],
+              "options": null,
+              "dirty_editable": null,
+              "required": true
+            },
+            {
+              "id": "from_secrets_manager",
+              "name": "from_secrets_manager",
+              "label": "Secrets manager",
+              "description": "Use credentials from a connected secrets manager.",
+              "type": "radio_item",
+              "value": "from secrets manager",
+              "validation": [
+                {
+                  "rule": "requiredRule"
+                }
+              ],
+              "required": true
+            }
+          ],
+          "size": null,
+          "label_helper": null,
+          "editable": null,
+          "value": "manual entry",
+          "optional": null,
+          "options_provider": null,
+          "default_value": null,
+          "validation": [],
+          "options": null,
+          "dirty_editable": null,
+          "required": true
+        }
+      ],
+      "validation": []
+    },
+    {
+      "name": "config_attributes.userName",
+      "label": "Username",
+      "type": "input",
+      "description": "BIG-IP account for keys, CSRs and certificates: generates the key and CSR on the BIG-IP, uploads and installs certificates, and reads CSR and certificate PEMs over iControl SOAP (same address and port). Also used for profile and virtual server changes unless a profile account is set below. Least privilege: Certificate Manager on the partition plus a custom iControl REST role that allows POST on /mgmt/shared/file-transfer/uploads/* (SOAP access for this role is still to be verified). Administrator also works.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true,
+      "conditional_group": {
+        "name": "authentication",
+        "value": "manual entry",
+        "required": true
+      }
+    },
+    {
+      "name": "config_attributes.password",
+      "label": "Password",
+      "type": "password",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true,
+      "conditional_group": {
+        "name": "authentication",
+        "value": "manual entry",
+        "required": true
+      }
+    },
+    {
+      "name": "config_attributes.pam_connector_id",
+      "label": "Secrets manager connector",
+      "type": "select",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "alphaNumericRule"
+        }
+      ],
+      "options_provider": "PamConnectors",
+      "conditional_group": {
+        "name": "authentication",
+        "value": "from secrets manager",
+        "required": true
+      },
+      "conditional_banners": [
+        {
+          "value": "BeyondTrust",
+          "match_field": "provider",
+          "title": "Note",
+          "description": "To reference credentials from BeyondTrust vaults, use the format SystemName/AccountName",
+          "banner_type": "info",
+          "dismissible": false
+        },
+        {
+          "value": "CyberArk",
+          "match_field": "provider",
+          "title": "Note",
+          "description": "Use the object or secret name to reference credentials from CyberArk vaults",
+          "banner_type": "info",
+          "dismissible": false
+        },
+        {
+          "value": "Delinea",
+          "match_field": "provider",
+          "title": "Note",
+          "description": "Use the numeric secret id optionally followed by slash field slug to reference Delinea secrets",
+          "banner_type": "info",
+          "dismissible": false
+        }
+      ]
+    },
+    {
+      "name": "config_attributes.userName",
+      "label": "Username",
+      "type": "input",
+      "description": "BIG-IP account for keys and certificates. Same role as the direct-input username.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true,
+      "conditional_group": {
+        "name": "authentication",
+        "value": "from secrets manager",
+        "required": true
+      }
+    },
+    {
+      "name": "config_attributes.password",
+      "label": "Password",
+      "type": "input",
+      "description": "Enter the PAM vault reference that contains the password for the username above.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true,
+      "conditional_group": {
+        "name": "authentication",
+        "value": "from secrets manager",
+        "required": true
+      }
+    },
+    {
+      "name": "config_attributes.profileUserName",
+      "label": "Profile account username (optional)",
+      "type": "input",
+      "description": "Second BIG-IP account for client-ssl / server-ssl profile and virtual server changes, saving the configuration and HA sync. Typically a Manager on the partition, so that neither account needs the Administrator role. Leave blank to use the account above for everything.",
+      "editable": true,
+      "optional": true,
+      "size": "l",
+      "validation": [],
+      "required": false
+    },
+    {
+      "name": "config_attributes.profilePassword",
+      "label": "Profile account password (optional)",
+      "type": "password",
+      "description": "Password of the profile account. Leave blank when the profile account username is blank.",
+      "editable": true,
+      "optional": true,
+      "size": "l",
+      "validation": [],
+      "required": false,
+      "conditional_group": {
+        "name": "authentication",
+        "value": "manual entry",
+        "required": false
+      }
+    },
+    {
+      "name": "config_attributes.profilePassword",
+      "label": "Profile account password (optional)",
+      "type": "input",
+      "description": "PAM vault reference holding the profile account's password. Leave blank when the profile account username is blank.",
+      "editable": true,
+      "optional": true,
+      "size": "l",
+      "validation": [],
+      "required": false,
+      "conditional_group": {
+        "name": "authentication",
+        "value": "from secrets manager",
+        "required": false
+      }
+    },
+    {
+      "name": "config_attributes.clientSslProfileMode",
+      "label": "Client-ssl profile handling",
+      "type": "select",
+      "description": "How the client-ssl profile bound to the virtual server is handled when a certificate is renewed. 'Update existing profile' (default) replaces the certificate, key and chain inside the profile that is already bound, so profile names and all other settings stay as they are. 'Create new profile' copies the bound profile to a new one named after the new key, binds the copy and unbinds the original.",
+      "options": [
+        {
+          "key": "update",
+          "value": "update",
+          "label": "Update existing profile"
+        },
+        {
+          "key": "create",
+          "value": "create",
+          "label": "Create new profile"
+        }
+      ],
+      "value": "update",
+      "size": "l",
+      "editable": true,
+      "optional": false,
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true
+    },
+    {
+      "name": "config_attributes.updateServerSslProfile",
+      "label": "Update server-ssl profiles",
+      "type": "select",
+      "description": "When the virtual server also has a server-ssl profile (re-encryption to pool members) that presents the certificate being replaced, repoint it to the new certificate in the same transaction as the client-ssl profile. 'Yes' (default) keeps both sides in step; 'No' leaves server-ssl profiles untouched. server-ssl profiles carrying a different certificate are never modified.",
+      "options": [
+        {
+          "key": "true",
+          "value": "true",
+          "label": "Yes"
+        },
+        {
+          "key": "false",
+          "value": "false",
+          "label": "No"
+        }
+      ],
+      "value": "true",
+      "size": "l",
+      "editable": true,
+      "optional": false,
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true
+    },
+    {
+      "name": "config_attributes.discoverServedCertificates",
+      "label": "Fall back to served certificates during discovery",
+      "type": "select",
+      "description": "Discovery reads certificate contents from the BIG-IP itself (iControl SOAP export). When that is not possible for a certificate, 'Yes' (default) reads it with a TLS handshake from the Sensor to the virtual server instead, which needs the Sensor to reach the virtual server addresses; 'No' leaves those certificate rows without contents.",
+      "editable": true,
+      "optional": false,
+      "size": "l",
+      "validation": [
+        {
+          "rule": "requiredRule"
+        }
+      ],
+      "required": true,
+      "value": "true",
+      "options": [
+        {
+          "key": "true",
+          "value": "true",
+          "label": "Yes"
+        },
+        {
+          "key": "false",
+          "value": "false",
+          "label": "No"
+        }
+      ]
+    },
+    {
+      "label": "Advanced settings",
+      "description": "",
+      "type": "section",
+      "fields": [
+        {
+          "name": "config_attributes.group_sync_enabled",
+          "label": "Enable HA group sync",
+          "type": "checkbox",
+          "description": "Run config-sync to the sync-failover device group after a certificate is installed. Only applies to HA pairs; ignored on a standalone BIG-IP. Needs an account allowed to run config-sync.",
+          "size": "l",
+          "editable": true,
+          "value": "false",
+          "optional": true,
+          "validation": [],
+          "required": false
+        },
+        {
+          "name": "config_attributes.managementCertFingerprint",
+          "label": "Management certificate SHA-256 fingerprint (recommended)",
+          "type": "input",
+          "description": "SHA-256 fingerprint of the BIG-IP management certificate, for example AB:CD:... or SHA256/AB:CD:... When set, the plugin talks only to a BIG-IP presenting exactly this certificate, so passwords are never sent to anything else. When blank, any certificate is accepted (a warning is logged). Get it with: openssl s_client -connect <ip>:443 </dev/null | openssl x509 -noout -fingerprint -sha256. Update it when the BIG-IP's management certificate is replaced.",
+          "editable": true,
+          "optional": true,
+          "size": "l",
+          "validation": [],
+          "required": false
+        },
+        {
+          "name": "config_attributes.loginProvider",
+          "label": "Login provider",
+          "type": "input",
+          "description": "iControl REST login provider. Leave blank for 'tmos', which covers local users and users authenticated through the remote authentication (LDAP, RADIUS, TACACS+) configured on the BIG-IP.",
+          "editable": true,
+          "optional": true,
+          "size": "l",
+          "validation": [],
+          "required": false,
+          "value": "tmos"
+        }
+      ],
+      "validation": []
+    }
+  ],
+  "additional_settings": []
+}

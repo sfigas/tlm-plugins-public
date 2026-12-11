@@ -1,0 +1,25 @@
+F5 BIG-IP automation plugin (management API only)
+Copyright 2026 sfigas
+
+This product includes software derived from the following Apache License 2.0
+works by DigiCert, Inc. Neither carries a NOTICE file or copyright headers.
+
+1. digicert/tlm-plugin-examples (automation example)
+   https://github.com/digicert/tlm-plugin-examples
+   - Unchanged: settings.xml, plugin-fat-jar.xml, plugin-fat-jar-fips.xml,
+     zip-fips.xml, src/main/resources/plugin-meta.json
+   - Modified: build.sh (checksums for plugin-dist/<version>/), pom.xml
+     (coordinates, main class, JUnit + Surefire for tests, versioned release
+     folder), zip.xml (adds configuration.json to the package), configuration.json
+     (replaced with the F5 connector form), and the plugin, runner, request and
+     response class skeletons (renamed and reimplemented for F5 BIG-IP).
+
+2. digicert/product-solutions, F5 BIG-IP multi-auth automation plugin v1.1.1
+   https://github.com/digicert/product-solutions/tree/master/TrustLifeCycleManager/Integrations/F5-Big-IP/extensibility-custom-plugins
+   - Taken from it and modified: the connector form fields (configuration.json),
+     the request types, the object naming (CertificateAttributesUtil) and the
+     behaviour of each operation.
+   - Rewritten: its Python scripts over SSH were replaced by iControl REST and
+     iControl SOAP calls (BigIpService, BigIpRestClient, BigIpSoapClient).
+
+Everything else in this directory is new work.

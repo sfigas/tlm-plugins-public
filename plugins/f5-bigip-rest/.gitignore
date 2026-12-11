@@ -1,0 +1,8 @@
+target/
+plugin-dist/
+
+.settings/
+devtools/.env
+
+# lab harness backups (profile JSON can carry passphrases) - never commit
+devtools/lab-backup/
