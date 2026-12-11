@@ -5,6 +5,15 @@ on 443. It does **not need Advanced shell**: no SSH, no Python or bash on the BI
 `/mgmt/tm/util/*` endpoint (the REST "shell" utilities). The **key and CSR are generated on the
 BIG-IP** and the private key never leaves it.
 
+Two ways to set up the BIG-IP accounts, both with Terminal Access **Disabled** (no Advanced shell):
+
+| Setup | Accounts | Notes |
+|---|---|---|
+| **Two roles** (least privilege) | **Certificate Manager** (keys, CSRs, certificates; plus a REST role for file upload) and **Manager** (profiles, virtual servers, save, config-sync) | neither role can reach a shell, not even over REST |
+| **One Administrator** | a single **Administrator** account | simplest; still no Advanced shell needed, but an Administrator can reach `/mgmt/tm/util/bash` over REST, so it is not least privilege |
+
+Details in [Setting up the BIG-IP accounts](#setting-up-the-big-ip-accounts).
+
 Version **1.2.1**. 33 unit tests against an in-process fake BIG-IP. Run through TLM against a real
 BIG-IP (TMOS 17.1): discovery, and a full renewal (key and CSR on the BIG-IP, DigiCert-issued certificate
 installed into the client-ssl profile, validate). See [Verification status](#verification-status).

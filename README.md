@@ -7,7 +7,7 @@ Community plugins for DigiCert Trust Lifecycle Manager (TLM) Sensors.
 
 | Plugin | What it does | Status | Licence |
 |---|---|---|---|
-| [`plugins/f5-bigip-rest`](plugins/f5-bigip-rest) | F5 BIG-IP automation through the management API only (iControl REST + two SOAP reads): no SSH, no Advanced shell, can run with non-administrator accounts | 1.2.1, research: discovery + a renewal verified through TLM on TMOS 17.1 | Apache-2.0 |
+| [`plugins/f5-bigip-rest`](plugins/f5-bigip-rest) | F5 BIG-IP automation through the management API only (iControl REST + two SOAP reads): no Advanced shell; two roles (Certificate Manager + Manager) or one Administrator | 1.2.1, research: discovery + a renewal verified through TLM on TMOS 17.1 | Apache-2.0 |
 
 ## Licensing
 
